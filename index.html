@@ -505,7 +505,21 @@ h1{font-weight:300;font-size:1.5rem;letter-spacing:-.01em;margin:0}
     decks.forEach(d => { d.sound(now); d.settle(bar, now, sd); });
     if (c.track) events.push({ t: now, kind: 'bar', bpm: bpmNow, key: KEYS[c.track.root] + ' min' + (other.track ? ' → ' + KEYS[other.track.root] + ' min' : ''), track: trackNo, rel: bar - c.startBar, L: curL, dur: sd * 16, x });
   }
+  /* how long people really listen: the counter only sees an arrival, so after 5, 15 and 30 minutes of music actually
+     playing (paused time does not count) the page sends one anonymous event, once per visit, like a page view */
+  let heardFor = 0, heardAt = null; const heardSent = new Set();
+  function listenClock() {
+    if (!playing || !ac) { heardAt = null; return; }
+    const t = ac.currentTime;
+    if (heardAt !== null && t > heardAt && t - heardAt < 60) heardFor += t - heardAt;
+    heardAt = t;
+    for (const m of [5, 15, 30]) if (heardFor >= m * 60 && !heardSent.has(m)) {
+      heardSent.add(m);
+      try { if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({ path: 'etere-listened-' + m + '-min', title: 'etere: listened ' + m + ' minutes', event: true }); } catch (e) {}
+    }
+  }
   function tick() {
+    listenClock();
     if (!playing || !ac || ac.state !== 'running') return;
     const now = ac.currentTime;
     if (now - t0 >= TIDE || nextTime < now - 2) {   /* the tide is over, or we lost the thread: the old decks die away and we tune in again */
