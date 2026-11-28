@@ -94,7 +94,7 @@ h1{font-weight:300;font-size:1.5rem;letter-spacing:-.01em;margin:0}
     <label>mid <input type="range" id="sMid" min="-9" max="9" step="0.5" value="0"></label>
     <label>high <input type="range" id="sHigh" min="-9" max="9" step="0.5" value="0"></label>
   </div>
-  <footer class="foot"><a href="https://github.com/phonk/etere">source on github</a><span aria-hidden="true">·</span><a href="https://phonk.github.io/" target="_blank" rel="noopener">phonk</a><span aria-hidden="true">·</span><span class="nb"><a href="https://alessandrobonino.com/" target="_blank" rel="noopener">alessandro bonino</a><span aria-hidden="true">·</span><span id="ver" title="Version of this page, counted from nebbia and onde">v29</span></span></footer>
+  <footer class="foot"><a href="https://github.com/phonk/etere">source on github</a><span aria-hidden="true">·</span><a href="https://phonk.github.io/" target="_blank" rel="noopener">phonk</a><span aria-hidden="true">·</span><span class="nb"><a href="https://alessandrobonino.com/" target="_blank" rel="noopener">alessandro bonino</a><span aria-hidden="true">·</span><span id="ver" title="Version of this page, counted from nebbia and onde">v30</span></span></footer>
 </div>
 
 <script>
@@ -585,9 +585,13 @@ h1{font-weight:300;font-size:1.5rem;letter-spacing:-.01em;margin:0}
     } catch (e) {}
   }
   const resumeSoon = (c, ms) => Promise.race([c.resume().then(() => true, () => false), new Promise(r => setTimeout(() => r(false), ms))]);
+  let startedAt = 0;
   async function onReturn() {
     if (document.hidden || !playing || !ac || ac.state === 'running') return;
     const c = ac;
+    /* some phones take a while to open the sound, and a focus event can arrive meanwhile: in the first seconds after
+       tuning in, only ask again, never give up */
+    if (performance.now() - startedAt < 5000) { c.resume().catch(() => {}); return; }
     if (await resumeSoon(c, 400) && c.state === 'running') return;
     if (playing && ac === c) stop();
   }
@@ -596,6 +600,7 @@ h1{font-weight:300;font-size:1.5rem;letter-spacing:-.01em;margin:0}
   function start() {
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
     ac = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback' });
+    startedAt = performance.now();
     ac.resume();
     try {
       silentEl = silentEl || new Audio(silentWav());
