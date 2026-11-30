@@ -47,7 +47,8 @@ html,body{margin:0;height:100%;background:#02040F;overflow:hidden}
   const ALL = [
     { id: 'etere', file: 'etere.html' },
     { id: 'galaverna', file: 'galaverna.html' },
-    { id: 'fugu', file: 'fugu.html' }
+    { id: 'fugu', file: 'fugu.html' },
+    { id: 'carbone', file: 'carbone.html', months: [12] }
   ];
   const month = new Date().getMonth() + 1;
   const STATIONS = ALL.filter(s => !s.months || s.months.includes(month));
