@@ -43,6 +43,21 @@ h1{font-weight:300;font-size:1.5rem;letter-spacing:-.01em;margin:0}
 .hint{font-size:.88rem;color:var(--mute);margin:6px auto 0;max-width:42ch;text-align:center}
 
 .foot{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 8px;padding-inline:0!important;padding:6px 16px 0;font-size:.8rem;letter-spacing:.04em;color:var(--mute)}
+.soundrow{display:flex;justify-content:center;margin-bottom:-12px}
+.soundrow button{font-size:.8rem;letter-spacing:.04em;color:var(--mute);min-height:28px;padding:0 10px;text-shadow:0 0 10px var(--bg),0 0 3px var(--bg)}
+.soundrow button:hover,.soundrow button:focus-visible,.soundrow button[aria-expanded="true"]{color:var(--amber);outline:none}
+#onAir{white-space:nowrap;font-size:.78rem;color:var(--mute);letter-spacing:.02em}
+/* the sound panel: four hairlines, as quiet as the footer. low, mid and high stand at zero in the middle */
+.sound{display:grid;grid-template-columns:repeat(2,max-content);justify-content:center;gap:4px 26px;font-size:.78rem;letter-spacing:.04em;color:var(--mute);text-shadow:0 0 10px var(--bg),0 0 3px var(--bg)}
+.sound label{display:grid;grid-template-columns:3.6em 84px;align-items:center;gap:8px}
+.sound label{text-align:right}
+.sound input{-webkit-appearance:none;appearance:none;width:84px;height:24px;background:transparent;margin:0;cursor:pointer}
+.sound input::-webkit-slider-runnable-track{height:1px;background:var(--mute);opacity:.6}
+.sound input::-moz-range-track{height:1px;background:var(--mute);opacity:.6}
+.sound input::-webkit-slider-thumb{-webkit-appearance:none;width:9px;height:9px;border-radius:50%;background:var(--ink);margin-top:-4px;border:0}
+.sound input::-moz-range-thumb{width:9px;height:9px;border-radius:50%;background:var(--ink);border:0}
+.sound input:focus-visible{outline:1px solid var(--amber);outline-offset:2px}
+.foot .nb{display:inline-flex;gap:8px;white-space:nowrap}
 .foot a{color:inherit;text-decoration:none;border-bottom:1px solid transparent;padding-bottom:1px}
 .foot a:hover,.foot a:focus-visible{color:var(--amber);border-bottom-color:currentColor;outline:none}
 </style>
@@ -73,7 +88,14 @@ h1{font-weight:300;font-size:1.5rem;letter-spacing:-.01em;margin:0}
     <p class="hint" id="hint">Always on air. Old carols ring through slow ambient and dub techno, a little more each day until Christmas. Everything is generated in real time. Everything is in sync worldwide, even when offline.</p>
   </div>
 
-  <footer class="foot"><a href="https://github.com/phonk/carbone">source on github</a><span aria-hidden="true">·</span><a href="https://phonk.github.io/" target="_blank" rel="noopener">phonk</a><span aria-hidden="true">·</span><a href="https://alessandrobonino.com/" target="_blank" rel="noopener">alessandro bonino</a><span aria-hidden="true">·</span><span id="ver">v10</span></footer>
+  <div class="soundrow"><button type="button" id="soundBtn" aria-expanded="false" aria-controls="sound">sound</button></div>
+  <div class="sound" id="sound" hidden>
+    <label>volume <input type="range" id="sVol" min="0" max="1" step="0.01" value="1"></label>
+    <label>low <input type="range" id="sLow" min="-9" max="9" step="0.5" value="0"></label>
+    <label>mid <input type="range" id="sMid" min="-9" max="9" step="0.5" value="0"></label>
+    <label>high <input type="range" id="sHigh" min="-9" max="9" step="0.5" value="0"></label>
+  </div>
+  <footer class="foot"><a href="https://github.com/phonk/carbone">source on github</a><span aria-hidden="true">·</span><a href="https://phonk.github.io/" target="_blank" rel="noopener">phonk</a><span aria-hidden="true">·</span><span class="nb"><a href="https://alessandrobonino.com/" target="_blank" rel="noopener">alessandro bonino</a><span aria-hidden="true">·</span><span id="ver">v11</span></span></footer>
 </div>
 
 <script>
@@ -147,6 +169,15 @@ h1{font-weight:300;font-size:1.5rem;letter-spacing:-.01em;margin:0}
   let decks = [], cur = 0, curL = 96, curT = 16, trackNo = 0;
   let step = 0, nextTime = 0, baseBpm = 114, t0 = 0, bpmNow = 114;
   let playing = false, worker = null, fallbackTimer = null, silentEl = null;
+  let eqLow = null, eqMid = null, eqHigh = null, vol = null;
+  /* the sound panel remembers its settings on this device */
+  const SOUND = { vol: 1, low: 0, mid: 0, high: 0 };
+  try { Object.assign(SOUND, JSON.parse(localStorage.getItem('carbone.sound') || '{}')); } catch (e) {}
+  function applySound(now) {
+    if (!ac || !vol) return;
+    const t = ac.currentTime, set = (p, v) => now ? p.setValueAtTime(v, t) : p.setTargetAtTime(v, t, 0.05);
+    set(vol.gain, SOUND.vol * SOUND.vol); set(eqLow.gain, SOUND.low); set(eqMid.gain, SOUND.mid); set(eqHigh.gain, SOUND.high);
+  }
   /* the tide: 0 is onde, 1 is nebbia */
   let x = 0.04, dry = false;
   const events = [];
@@ -674,7 +705,14 @@ h1{font-weight:300;font-size:1.5rem;letter-spacing:-.01em;margin:0}
     const tl = ac.createBiquadFilter(); tl.type = 'lowpass'; tl.frequency.value = 9000; tl.Q.value = -3;
     const tb = ac.createBiquadFilter(); tb.type = 'peaking'; tb.frequency.value = 90; tb.Q.value = 0.9; tb.gain.value = 2.5;
     const th = ac.createBiquadFilter(); th.type = 'highpass'; th.frequency.value = 24; th.Q.value = 0.5;
-    mix.connect(td); td.connect(ts); ts.connect(tl); tl.connect(tb); tb.connect(th); th.connect(comp); comp.connect(master); master.connect(ac.destination);
+    mix.connect(td); td.connect(ts); ts.connect(tl); tl.connect(tb); tb.connect(th); th.connect(comp);
+    /* the listener's own sound: three gentle bands and a volume of its own, under the phone's */
+    eqLow = ac.createBiquadFilter(); eqLow.type = 'lowshelf'; eqLow.frequency.value = 140;
+    eqMid = ac.createBiquadFilter(); eqMid.type = 'peaking'; eqMid.frequency.value = 1200; eqMid.Q.value = 0.7;
+    eqHigh = ac.createBiquadFilter(); eqHigh.type = 'highshelf'; eqHigh.frequency.value = 4500;
+    vol = ac.createGain();
+    comp.connect(eqLow); eqLow.connect(eqMid); eqMid.connect(eqHigh); eqHigh.connect(master); master.connect(vol); vol.connect(ac.destination);
+    applySound(true);
     master.gain.setTargetAtTime(0.9, ac.currentTime, 0.9);
     if (window.__tapInto) window.__tapInto(ac, master);
 
@@ -698,7 +736,7 @@ h1{font-weight:300;font-size:1.5rem;letter-spacing:-.01em;margin:0}
     tick();
     ui(true);
     wallStart = performance.now();
-    requestAnimationFrame(draw);
+    loop();
   }
   function stop() {
     playing = false;
@@ -727,7 +765,8 @@ h1{font-weight:300;font-size:1.5rem;letter-spacing:-.01em;margin:0}
   const REST = [{ n: -12, l: 0.5 }, { n: 0, l: 0.7 }, { n: 7, l: 0.4 }, { n: 15, l: 0.6 }, { n: 22, l: 0.35 }];
   let W = 0, H = 0, pulse = 0, kickP = 0, vis = null, xv = x, wallStart = 0, lastSec = -1;
   let strata = [], grains = [], echoes = [], veins = [0.23, 0.58, 0.81], water = null, clock = 0, lastWall = 0;
-  let lastDep = -9, lastKick = -9, depN = 0, barMark = null, virgin = true;
+  let lastDep = -9, lastKick = -9, depN = 0, barMark = null, virgin = true, rafPending = false;
+  const loop = () => { if (rafPending) return; rafPending = true; requestAnimationFrame(() => { rafPending = false; draw(); }); };
 
   let flakes = null;
   function ui(on) {
@@ -736,7 +775,7 @@ h1{font-weight:300;font-size:1.5rem;letter-spacing:-.01em;margin:0}
     $('tap').hidden = on; $('hint').hidden = on;
     $('nowA').hidden = !on; $('nowB').hidden = !on;
     if (on) { $('nowA').textContent = ' '; $('nowB').textContent = 'tuning in'; virgin = false; lastWall = performance.now(); }
-    else { vis = null; echoes = []; barMark = null; pulse = 0; kickP = 0; requestAnimationFrame(draw); } // the drawing stays as it was left
+    else { vis = null; echoes = []; barMark = null; pulse = 0; kickP = 0; loop(); } // the drawing stays as it was left
   }
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -751,6 +790,16 @@ h1{font-weight:300;font-size:1.5rem;letter-spacing:-.01em;margin:0}
     const dd = daysLeft(); $('days').textContent = PREVIEW ? 'as on christmas day' : dd === 0 ? 'christmas' : dd === 1 ? '1 day to christmas' : dd + ' days to christmas';
   }
   setInterval(onAir, 250); onAir();
+  {
+    const panel = $('sound'), sb = $('soundBtn');
+    const map = { sVol: 'vol', sLow: 'low', sMid: 'mid', sHigh: 'high' };
+    Object.entries(map).forEach(([id, k]) => {
+      const el = $(id); el.value = SOUND[k];
+      el.addEventListener('input', () => { SOUND[k] = +el.value; applySound(false); try { localStorage.setItem('carbone.sound', JSON.stringify(SOUND)); } catch (e) {} });
+      el.addEventListener('dblclick', () => { el.value = k === 'vol' ? 1 : 0; el.dispatchEvent(new Event('input')); });
+    });
+    sb.addEventListener('click', () => { const open = panel.hidden; panel.hidden = !open; sb.setAttribute('aria-expanded', open ? 'true' : 'false'); });
+  }
   /* the shape of the water right now: every sounding voice is one ripple. low notes are long waves, high notes short ones,
      and a voice that swells makes its ripple taller. the higher the tide, the tighter the surface is pulled */
   function chord(now, time, m) {
@@ -782,7 +831,7 @@ h1{font-weight:300;font-size:1.5rem;letter-spacing:-.01em;margin:0}
       if (color !== INK) last.col = color;
       last.a = Math.max(last.a, a); mark(last); return;
     }
-    const s = { y: water, born: clock, comps: more.comps, notches: more.notches || [], bump: more.bump || null, col: color, a, w: 1 };
+    const s = { id: depN + 1, y: water, born: clock, comps: more.comps, notches: more.notches || [], bump: more.bump || null, col: color, a, w: 1 };
     strata.push(s); lastDep = clock; depN++; mark(s);
     if (strata.length > 320) strata.shift();
   }
@@ -795,7 +844,7 @@ h1{font-weight:300;font-size:1.5rem;letter-spacing:-.01em;margin:0}
   /* before the first start there is no past yet: lay down a quiet one, so the page is not empty */
   function seed(comps) {
     strata = [];
-    for (let i = 26; i >= 1; i--) strata.push({ y: water + i * (7 + i * 0.75), born: 0, comps: comps.map(c => ({ f: c.f, a: c.a * (0.5 + hash(i * 3 + c.f)), ph: c.ph + i * 0.37 })),
+    for (let i = 26; i >= 1; i--) strata.push({ id: -i, y: water + i * (7 + i * 0.75), born: 0, comps: comps.map(c => ({ f: c.f, a: c.a * (0.5 + hash(i * 3 + c.f)), ph: c.ph + i * 0.37 })),
       notches: [], bump: i % 6 === 2 ? [hash(i), 9] : null, col: i === 14 ? AMBER : i % 9 === 4 ? WINE : INK, a: i === 14 ? 0.8 : 0.4, w: 1 });
   }
 
@@ -853,7 +902,7 @@ h1{font-weight:300;font-size:1.5rem;letter-spacing:-.01em;margin:0}
     if (!flakes) flakes = Array.from({ length: 70 }, () => ({ u: Math.random(), v: Math.random(), r: 0.5 + Math.random() * 1.1, sp: 7 + Math.random() * 16, ph: Math.random() * 6.3 }));
     g.fillStyle = INK;
     for (const f of flakes) {
-      if (playing && !still) { f.v += f.sp * dt / H; if (f.v > 1.02) { f.v = -0.02; f.u = Math.random(); } }
+      if (!still) { f.v += f.sp * dt / H; if (f.v > 1.02) { f.v = -0.02; f.u = Math.random(); } }
       g.globalAlpha = 0.16 + 0.22 * (f.r - 0.5); g.beginPath(); g.arc(f.u * W + 9 * Math.sin(f.ph + f.v * 9), f.v * H, f.r, 0, 6.2832); g.fill();
     }
     g.globalAlpha = 1;
@@ -862,44 +911,89 @@ h1{font-weight:300;font-size:1.5rem;letter-spacing:-.01em;margin:0}
     grad.addColorStop(0, NIGHT); grad.addColorStop(1, 'rgba(63,160,110,0)');
     g.globalAlpha = 0.09 + 0.2 * Math.max(pulse, kickP * 0.6) + (playing ? 0.04 : 0); g.fillStyle = grad; g.fillRect(0, 0, W, H);
 
-    /* the sediment */
-    const NP = clamp(Math.round(W / 8), 60, 170), depth = H - water + 20;
-    strata = strata.filter(s => s.y + (clock - s.born) * SINK < H + 30);
-    for (const s of strata) {
-      const y = s.y + (clock - s.born) * SINK, f = clamp(1 - (y - water) / depth, 0, 1), a = s.a * Math.pow(f, 1.5);
+    /* ---------- the same tree, in three dimensions. every line is a ring round the trunk, as wide as the tree is at its
+       height, and the ripples of the music run round it. the bells are lights hung on the rings. a camera turns slowly
+       round the tree, never the same way twice: it rises, dips, comes closer, backs away ---------- */
+    const K3 = 1.1 / H, wy = py => -(py - H * 0.5) * K3, T = time;
+    const R3 = py => half(py) * K3;
+    const rad = 2.3 + 0.45 * Math.sin(T * 0.023 + 0.4) + 0.25 * Math.sin(T * 0.051);
+    const yaw = T * 0.05 + 0.7 * Math.sin(T * 0.019), pitch = 0.16 + 0.24 * (0.5 + 0.5 * Math.sin(T * 0.017 + 1.3));
+    const tgt = [0, wy(lerp(water, H, 0.3)) + 0.04 * Math.sin(T * 0.031), 0];
+    const cam = [tgt[0] + rad * Math.sin(yaw) * Math.cos(pitch), tgt[1] + rad * Math.sin(pitch), tgt[2] - rad * Math.cos(yaw) * Math.cos(pitch)];
+    let fx = tgt[0] - cam[0], fy = tgt[1] - cam[1], fz = tgt[2] - cam[2];
+    const fl = Math.hypot(fx, fy, fz); fx /= fl; fy /= fl; fz /= fl;
+    let rx = -fz, rz = fx; const rl = Math.hypot(rx, rz) || 1; rx /= rl; rz /= rl;
+    const ux = -rz * fy, uy = rz * fx - rx * fz, uz = rx * fy;
+    const F = 2.4 * H / 1.1, ccx = W / 2, ccy = lerp(water, H, 0.3), NEAR = 0.06, wk = F / 1134;
+    const P = [0, 0, 0];
+    const project = (px, py, pz) => {
+      const dx = px - cam[0], dy = py - cam[1], dz = pz - cam[2], zc = dx * fx + dy * fy + dz * fz;
+      P[0] = ccx + F * (dx * rx + dz * rz) / zc; P[1] = ccy - F * (dx * ux + dy * uy + dz * uz) / zc; P[2] = zc;
+      return zc;
+    };
+    /* the height of a ring at u (once round is 0 to 1), with ripples that keep drifting so nothing ever holds still */
+    const shape = (st, u, sd) => {
+      let y = 0, i = 0;
+      for (const c of st.comps) { y += c.a * (0.75 + 0.35 * Math.sin(T * 0.45 + sd * 1.7 + i)) * Math.sin(c.f * u + c.ph + T * (0.18 + (i % 5) * 0.045) * (i % 2 ? 1 : -1)); i++; }
+      for (const n of st.notches) { const d = Math.abs(u - n[0]) * W / 9; if (d < 1) y -= n[1] * (1 - d); }
+      if (st.bump) { const d = (u - st.bump[0]) / 0.11; y -= st.bump[1] * Math.exp(-d * d); }
+      return -y * K3;
+    };
+    const NPR = 96, CH = 8, xs = [], ys = [], zs = [];
+    /* a ring in short strokes, each as thick as it is close; the far side of the tree is a little dimmer */
+    const stroke = (pt, colr, w0, alpha, n) => {
+      n = n || NPR;
+      for (let i = 0; i <= n; i++) { pt(i / n); xs[i] = P[0]; ys[i] = P[1]; zs[i] = P[2]; }
+      g.strokeStyle = colr;
+      for (let c = 0; c < n; c += CH) {
+        let zsum = 0, k = 0, pen = false;
+        g.beginPath();
+        for (let i = c; i <= Math.min(n, c + CH); i++) {
+          if (zs[i] < NEAR) { pen = false; continue; }
+          pen ? g.lineTo(xs[i], ys[i]) : g.moveTo(xs[i], ys[i]); pen = true; zsum += zs[i]; k++;
+        }
+        if (k < 2) continue;
+        const z = zsum / k;
+        g.globalAlpha = alpha * Math.min(1, (z - NEAR) / 0.25) * clamp(1.45 - 0.45 * z / rad, 0.3, 1);
+        g.lineWidth = clamp(w0 * 2.6 * wk / z, 0.4, 14);
+        g.stroke();
+      }
+    };
+    g.lineCap = 'round';
+    /* the rings, from the bottom of the tree up */
+    const depth = H - water + 20;
+    strata = strata.filter(st => st.y + (clock - st.born) * SINK < H + 30);
+    for (const st of strata) {
+      const y = st.y + (clock - st.born) * SINK, f = clamp(1 - (y - water) / depth, 0, 1), a = st.a * Math.pow(f, 1.5);
       if (a < 0.012) continue;
-      g.globalAlpha = a; g.strokeStyle = s.col; g.lineWidth = s.w; g.beginPath();
-      const hw = half(y), u0 = (cx - hw) / W, du = 2 * hw / W / NP;
-      for (let i = 0; i <= NP; i++) { const u = u0 + du * i; i ? g.lineTo(u * W, y + lineY(s, u)) : g.moveTo(u * W, y + lineY(s, u)); }
-      g.stroke();
+      /* a small ring near the tip ripples less than a wide one below, so the tip stays a tip */
+      const r = R3(y), base = wy(y), sd = st.id || 0, calm = 0.3 + 0.7 * clamp(r / 0.3, 0, 1);
+      stroke(u => { const th = u * TAU; project(r * Math.cos(th), base + calm * shape(st, u, sd), r * Math.sin(th)); }, st.col, st.w, a);
     }
-    /* the high pings are grains of amber: they drop on the water and go down with the rest */
+    /* every bell is a light on the tree: lit at the tip, it goes down with the branches and keeps its place round them */
     grains = grains.filter(p => p.y + (clock - p.born) * SINK < H + 10);
     for (const p of grains) {
-      const age = clock - p.born, y = p.y + age * SINK, f = clamp(1 - (y - water) / depth, 0, 1);
-      /* every bell is a light on the tree: it is lit at the tip and goes down with the branches, keeping its place across them */
-      const px = cx + (p.u * 2 - 1) * half(y) * 0.92;
-      g.globalAlpha = 0.95 * f * (0.75 + 0.25 * Math.sin(time * 2.3 + p.u * 40)); g.fillStyle = AMBER; g.beginPath(); g.arc(px, y, 2, 0, TAU); g.fill();
+      const age = clock - p.born, y = p.y + age * SINK, f = clamp(1 - (y - water) / depth, 0, 1), th = p.u * TAU, r = R3(y) * 0.96;
+      if (project(r * Math.cos(th), wy(y), r * Math.sin(th)) < NEAR) continue;
+      g.globalAlpha = 0.95 * f * (0.75 + 0.25 * Math.sin(time * 2.3 + p.u * 40)) * clamp(1.45 - 0.45 * P[2] / rad, 0.3, 1);
+      g.fillStyle = AMBER; g.beginPath(); g.arc(P[0], P[1], clamp(4.5 * wk / P[2], 1, 8), 0, TAU); g.fill();
     }
-
-    /* the water itself */
+    /* the water itself: the smallest ring, at the tip; how far the track has gone runs round it in amber */
     const live = { comps: liveC, notches: kickP > 0.02 ? veins.map(v => [v, 11 * kickP * scale]) : [], bump: pulse > 0.02 ? [0.5, 16 * pulse * scale] : null };
-    const tu0 = (cx - TIP) / W, tdu = 2 * TIP / W / 12;
-    const trace = () => { g.beginPath(); for (let i = 0; i <= 12; i++) { const u = tu0 + tdu * i; i ? g.lineTo(u * W, water + lineY(live, u)) : g.moveTo(u * W, water + lineY(live, u)); } g.stroke(); };
-    g.globalAlpha = 0.95; g.strokeStyle = INK; g.lineWidth = 1.4; trace();
-    if (playing && vis) {
-      /* how far the track has gone is the amber stretch of the water; the bar is the dot that rides it */
-      g.save(); g.beginPath(); g.rect(0, 0, cx - TIP + 2 * TIP * Math.min(1, (vis.rel + phase) / vis.L), H); g.clip();
-      g.globalAlpha = 1; g.strokeStyle = AMBER; trace(); g.restore();
-    }
+    const tr = R3(water), ty = wy(water);
+    const waterPt = u => { const th = u * TAU; project(tr * Math.cos(th), ty + shape(live, u, 0) * 0.25, tr * Math.sin(th)); };
+    stroke(waterPt, INK, 1.4, 0.95, 32);
+    if (playing && vis) stroke(u => waterPt(u * Math.min(1, (vis.rel + phase) / vis.L)), AMBER, 1.7, 1, 32);
     /* the star on the tip: it swells with the kick and the pulse, and turns a little with the bar */
-    { const r = 5 + 5 * Math.max(kickP, pulse), sy = water - 9 - r, rot = phase * Math.PI / 2;
+    if (project(0, ty + (16 + 10 * Math.max(kickP, pulse)) * K3, 0) > NEAR) {
+      const r = (5 + 5 * Math.max(kickP, pulse)) * 2.4 / P[2] * (rad / 2.4), sx = P[0], sy = P[1], rot = phase * Math.PI / 2;
       g.globalAlpha = 1; g.strokeStyle = AMBER; g.lineWidth = 1.2; g.beginPath();
-      for (let k = 0; k < 4; k++) { const a = rot + k * Math.PI / 4; g.moveTo(cx - r * Math.cos(a), sy - r * Math.sin(a)); g.lineTo(cx + r * Math.cos(a), sy + r * Math.sin(a)); }
-      g.stroke(); }
+      for (let k = 0; k < 4; k++) { const a = rot + k * Math.PI / 4; g.moveTo(sx - r * Math.cos(a), sy - r * Math.sin(a)); g.lineTo(sx + r * Math.cos(a), sy + r * Math.sin(a)); }
+      g.stroke();
+    }
     g.globalAlpha = 1;
     pulse *= 0.94; kickP *= 0.88;
-    if (playing) requestAnimationFrame(draw);
+    if (playing || !still) loop();
   }
 
   window.addEventListener('resize', resize);
