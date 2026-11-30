@@ -1,7 +1,7 @@
-/* keeps a copy of the page on the device, so the station can be opened with no network.
+/* keeps a copy of the radio and its stations on the device, so it can be opened with no network.
    online it always takes the fresh page, because everyone has to be running the same music */
-const CACHE = 'etere-1';
-self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./'])).then(() => self.skipWaiting())); });
+const CACHE = 'etere-2';
+self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', 'etere.html', 'galaverna.html', 'fugu.html', 'carbone.html'])).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('etere-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
