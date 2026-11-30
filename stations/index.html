@@ -42,12 +42,15 @@ html,body{margin:0;height:100%;background:#02040F;overflow:hidden}
 <script>
 (() => {
   'use strict';
-  /* the stations, left to right on the dial. each one is a page of its own, kept here as it is */
-  const STATIONS = [
+  /* the stations, left to right on the dial. each one is a page of its own, kept here as it is. a station with months
+     is only on the dial in those months of the listener's calendar (1 is January), and disappears until next year */
+  const ALL = [
     { id: 'etere', file: 'etere.html' },
     { id: 'galaverna', file: 'galaverna.html' },
     { id: 'fugu', file: 'fugu.html' }
   ];
+  const month = new Date().getMonth() + 1;
+  const STATIONS = ALL.filter(s => !s.months || s.months.includes(month));
   const N = STATIONS.length, at = i => (i + 0.5) / N;   /* where each station sits on the dial, 0 to 1 */
   const band = document.getElementById('band'), needle = document.getElementById('needle'), tuner = document.getElementById('tuner');
   const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
