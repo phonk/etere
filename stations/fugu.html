@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="cloroformio: a radio with one programme, a sleepy lo-fi dub of reeds and slow beats that holds its breath, the same for everyone who tunes in.">
+<meta name="description" content="fugu: a radio with one programme, a sleepy lo-fi dub of reeds and slow beats that holds its breath, the same for everyone who tunes in.">
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
 <meta name="claude:viewport-fit-sides" content="cover">
-<title>cloroformio</title>
+<title>fugu</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500&display=swap">
 <style>
 /* Layout: one quiet column of words over a full-screen drawing. There is nothing to set: the whole middle of the page tunes in and out. Top right, the number of the tide on air and how far into its half hour it is, the same on every screen. The drawing is a tide gauge: a bright line of water that stands where the tide is, and under it the lines the music has left, sinking. */
@@ -67,7 +67,7 @@ h1{font-weight:300;font-size:1.5rem;letter-spacing:-.01em;margin:0}
 <div class="wrap">
   <header>
     <div class="titleblock">
-      <h1>cloroformio</h1>
+      <h1>fugu</h1>
       <span class="tag">a slow breathing lo-fi dub</span>
     </div>
     <div class="side">
@@ -883,7 +883,7 @@ h1{font-weight:300;font-size:1.5rem;letter-spacing:-.01em;margin:0}
     heardAt = t;
     for (const m of [5, 15, 30]) if (heardFor >= m * 60 && !heardSent.has(m)) {
       heardSent.add(m);
-      try { if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({ path: 'cloroformio-listened-' + m + '-min', title: 'cloroformio: listened ' + m + ' minutes', event: true }); } catch (e) {}
+      try { if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({ path: 'fugu-listened-' + m + '-min', title: 'fugu: listened ' + m + ' minutes', event: true }); } catch (e) {}
     }
   }
   function tick() {
@@ -913,7 +913,7 @@ h1{font-weight:300;font-size:1.5rem;letter-spacing:-.01em;margin:0}
     if (!('mediaSession' in navigator)) return;
     try {
       if (on) {
-        navigator.mediaSession.metadata = new MediaMetadata({ title: 'cloroformio', artist: 'a slow breathing lo-fi dub' });
+        navigator.mediaSession.metadata = new MediaMetadata({ title: 'fugu', artist: 'a slow breathing lo-fi dub' });
         navigator.mediaSession.setActionHandler('play', () => { if (!playing) start(); });
         navigator.mediaSession.setActionHandler('pause', () => { if (playing) stop(); });
         navigator.mediaSession.setActionHandler('stop', () => { if (playing) stop(); });
