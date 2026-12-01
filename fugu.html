@@ -94,7 +94,7 @@ h1{font-weight:300;font-size:1.5rem;letter-spacing:-.01em;margin:0}
     <label>mid <input type="range" id="sMid" min="-9" max="9" step="0.5" value="0"></label>
     <label>high <input type="range" id="sHigh" min="-9" max="9" step="0.5" value="0"></label>
   </div>
-  <footer class="foot"><a href="https://github.com/phonk/fugu">source on github</a><span aria-hidden="true">·</span><a href="https://phonk.github.io/" target="_blank" rel="noopener">phonk</a><span aria-hidden="true">·</span><span class="nb"><a href="https://alessandrobonino.com/" target="_blank" rel="noopener">alessandro bonino</a><span aria-hidden="true">·</span><span id="ver" title="Version of this page">v16</span></span></footer>
+  <footer class="foot"><a href="https://github.com/phonk/fugu">source on github</a><span aria-hidden="true">·</span><a href="https://phonk.github.io/" target="_blank" rel="noopener">phonk</a><span aria-hidden="true">·</span><span class="nb"><a href="https://alessandrobonino.com/" target="_blank" rel="noopener">alessandro bonino</a><span aria-hidden="true">·</span><span id="ver" title="Version of this page">v17</span></span></footer>
 </div>
 
 <script>
@@ -133,7 +133,7 @@ h1{font-weight:300;font-size:1.5rem;letter-spacing:-.01em;margin:0}
   ];
 
   let ether = null, deep = null, waterF = null, waterRoom = null;
-  let ac = null, mix, master, bed, noiseBuf, crackleBuf, irBuf, lung, lungF, wash, reed, REEDS, freezeIn = null;
+  let ac = null, flick = null, mix, master, bed, noiseBuf, crackleBuf, irBuf, lung, lungF, wash, reed, REEDS, freezeIn = null;
   let decks = [], cur = 0, curL = 96, curT = 16, trackNo = 0;
   let step = 0, nextTime = 0, baseBpm = 114, t0 = 0, bpmNow = 114;
   /* on phones the room is shorter and the saturators are not oversampled: a phone that finds the page too heavy throws it away */
@@ -353,7 +353,7 @@ h1{font-weight:300;font-size:1.5rem;letter-spacing:-.01em;margin:0}
     /* the pad in grains: at low tide the voices hold; as the tide rises the hold gives way and each voice only
        sounds in fragments, short swells that come and go on their own, fewer and fewer */
     grains(t, sd) {
-      const r = ss(0.25, 0.85, x), floor = Math.pow(1 - r, 2), p = lerp(0.35, 0.05, r), gl = this.padP.grain;
+      const r = ss(0.25, 0.85, x) * (1 - 0.75 * wellsX()), floor = Math.pow(1 - r, 2), p = lerp(0.35, 0.05, r), gl = this.padP.grain;
       for (const v of this.voices) {
         const gn = v.gate.gain;
         if (r < 0.02) { gn.setTargetAtTime(1, t, 0.5); continue; }
@@ -440,15 +440,22 @@ h1{font-weight:300;font-size:1.5rem;letter-spacing:-.01em;margin:0}
       const hx = ss(0.45, 0.75, x), bx = ss(0.35, 0.65, x), px = 1 - ss(0.4, 0.62, x);
       /* low tide: the sub barely pulses. high tide: a heart, soft, lub and dub on each half bar */
       const blx = 1 - ss(0.35, 0.6, x);
-      if (!inHold && low && px > 0.02 && s % 2 === 0) { const v = tr.subPat[((rb % 2) * 16 + s) / 2]; if (v > 0) this.pulse(t, v * px * (1 - 0.6 * blx), tr); }
+      if (!inHold && low && px > 0.02 && wellsX() < 0.98 && s % 2 === 0) { const v = tr.subPat[((rb % 2) * 16 + s) / 2]; if (v > 0) this.pulse(t, v * px * (1 - 0.6 * blx), tr); }
       if (!dry && !inHold && blx > 0.02 && this.bl && this.bn !== null) { const ph = (Math.floor(rb / 2) % 4 === 3) ? this.bl.B : this.bl.A, ev = ph[(rb % 2) * 16 + s]; if (ev) this.bassNote(t, ev, sd, blx); }
       /* the beat: slow, lazy, half asleep. a boom, a snare on two and four thrown into the echo, hats dragging behind */
-      const dx = ss(0.35, 0.6, x), ts = t + (s % 2 ? tr.swing * sd : 0);
+      const w = wellsX(), dx = ss(0.35, 0.6, x) * (1 - w), ts = t + (s % 2 ? tr.swing * sd * (1 - w) : 0);
+      if (w > 0.02 && !inHold && low) {
+        /* the wells: a straight soft kick, a low note rolling on the offbeat, thin hats, and the flicker in front */
+        if (s % 4 === 0) this.kick(t, tr, 0.6 * w);
+        if (s % 4 === 2 || (s % 4 === 3 && chance(0.3))) this.bass(t, sd, tr, (s % 4 === 2 ? 0.75 : 0.35) * w);
+        if (s % 2 === 1 && chance(0.65)) this.hat(t, 0.035 * w * rnd(0.6, 1), 0.02, 7500);
+        if (!dry && chance(0.7)) this.flicker(t, sd, tr, w);
+      }
       if (!inHold && low && dx > 0.02 && tr.kpat[(rb % 2) * 16 + s]) this.boom(t, dx);
       if (!inHold && low && dx > 0.02 && (s === 4 || s === 12) && !tr.noSnare.has(rb % 8)) this.snare(ts + tr.lag * sd, dx);
       if (low && dx > 0.02 && !tr.hatsOff.has(Math.floor(rb / 8)) && (s % 2 === 0 ? chance(0.9) : chance(tr.ghost))) this.hat(ts, tr.hatLevel * dx * (s % 4 === 2 ? 1 : 0.55) * rnd(0.6, 1), tr.hatDecay, tr.hatTone);
       const vel = tr.stab[rb % 2][s];
-      if (vel > 0 && x > 0.4 && chance(0.75)) this.stab(ts, vel * ss(0.4, 0.7, x), this.sh || 0, tr, k);
+      if (vel > 0 && x > 0.4 && chance(0.75)) this.stab(ts, vel * ss(0.4, 0.7, x) * (1 - 0.5 * w), this.sh || 0, tr, k);
       /* the pedal: one low reed held under the chord, swelling in on the bar */
       if (!inHold && low && bx > 0.02 && s === 0 && rb % tr.pedalBars === 0) this.pedal(t, sd * 16 * tr.pedalBars, tr, bx);
     }
@@ -569,6 +576,25 @@ h1{font-weight:300;font-size:1.5rem;letter-spacing:-.01em;margin:0}
       o.start(t); o2.start(t); o.stop(t + dec * 2); o2.stop(t + dec * 2);
       events.push({ t, kind: 'ping', h: clamp((m - 60) / 26, 0, 1) }); say('ping', m, dec);
     }
+    /* the flicker: one to three small sounds inside a sixteenth, a high blip from the chord or a dry click, each somewhere
+       else between the ears, short enough to tremble, all of them into the echo */
+    flicker(t, sd, tr, lv) {
+      lv *= this.out.gain.value; say('flicker', lv);   /* it leaves with its deck */
+      for (let k = pick([1, 1, 2, 3]); k > 0; k--) {
+        const tk = t + (k - 1) * sd / 3 + rnd(0, 0.012), gn = ac.createGain(), pan = ac.createStereoPanner ? ac.createStereoPanner() : null;
+        if (chance(0.55)) {
+          let m = tr.base + pick(tr.voicing.concat(tr.mel)) + pick([24, 36]); while (m > 98) m -= 12;
+          const o = ac.createOscillator(); o.type = 'sine'; o.frequency.value = mtof(m);
+          const dec = rnd(0.015, 0.06); gn.gain.setValueAtTime(0, tk); gn.gain.linearRampToValueAtTime(rnd(0.04, 0.09) * lv, tk + 0.002); gn.gain.setTargetAtTime(0, tk + 0.004, dec / 3);
+          o.connect(gn); o.start(tk); o.stop(tk + dec * 2 + 0.05);
+        } else {
+          const src = ac.createBufferSource(); src.buffer = noiseBuf; const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = rnd(2500, 9000); bp.Q.value = rnd(4, 12);
+          gn.gain.setValueAtTime(rnd(0.08, 0.16) * lv, tk); gn.gain.exponentialRampToValueAtTime(0.0004, tk + rnd(0.008, 0.025));
+          src.connect(bp); bp.connect(gn); src.start(tk, Math.random() * 1.5, 0.04);
+        }
+        const to = flick || this.pingBus; if (pan) { pan.pan.value = rnd(-0.9, 0.9); gn.connect(pan); pan.connect(to); } else gn.connect(to);
+      }
+    }
     tick(t) {
       const src = ac.createBufferSource(); src.buffer = noiseBuf;
       const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = rnd(3000, 7000); bp.Q.value = 3;
@@ -650,6 +676,11 @@ h1{font-weight:300;font-size:1.5rem;letter-spacing:-.01em;margin:0}
   /* the breaths: now and then, more often at high tide, a wave of air comes up through the music. where they fall is
      worked out from the tide and the bar alone, so everyone breathes together */
   let held = null, inHold = false;
+  /* the wells: in one tide out of two, near the crest, the lazy dub gives way to a late-night downtempo techno, after loscil.
+     the tempo leans forward, the kick goes straight and soft, a low note rolls on the offbeat, the pads hold warm, and in front
+     of all that a nervous flicker of small sounds. which tides, and how far in, comes from the clock alone */
+  let WELLS = false;
+  const wellsX = () => WELLS ? ss(0.72, 0.9, x) : 0;
   function breathAt(bar) {
     const h = (mix32(mix32(K, 4242), bar) >>> 0) / 4294967296, h2 = (mix32(mix32(K, 4343), bar) >>> 0) / 4294967296;
     if (bar < 8 || h > 0.012 + 0.025 * x) return null;
@@ -788,7 +819,7 @@ h1{font-weight:300;font-size:1.5rem;letter-spacing:-.01em;margin:0}
     const D = deep, tr = (decks.find(d => d.track) || {}).track, base = tr ? tr.base : 38;
     D.level.gain.setTargetAtTime(lerp(0.7, 0.4, ss(0.3, 0.8, x)), t, 3);
     /* deeper at low tide, nearer the surface as it rises */
-    if (waterF) waterF.frequency.setTargetAtTime(lerp(750, 1500, ss(0.3, 0.9, x)), t, 4);
+    if (waterF) waterF.frequency.setTargetAtTime(lerp(750, 1500, ss(0.3, 0.9, x)) + 500 * wellsX(), t, 4);   /* the wells open it a little more */
     if (chance(lerp(0.32, 0.14, x))) ping(t + rnd(0, barDur * 0.7), base);
     if (chance(0.16)) { const n = 2 + Math.floor(RNG() * 7), t1 = t + rnd(0, barDur * 0.6); for (let i = 0; i < n; i++) bubble(t1 + rnd(0, 1.4) * (i / n)); }
     if (chance(lerp(0.06, 0.02, x))) call(t + rnd(0, barDur * 0.5), base, rnd(4, 9));
@@ -845,7 +876,7 @@ h1{font-weight:300;font-size:1.5rem;letter-spacing:-.01em;margin:0}
   }
   function advance() {
     const el = nextTime - t0;
-    bpmNow = baseBpm + 1.5 * Math.sin(el / 143) + 0.8 * Math.sin(el / 60);
+    bpmNow = (baseBpm + 1.5 * Math.sin(el / 143) + 0.8 * Math.sin(el / 60)) * (1 + 0.38 * wellsX());
     const sd = 60 / bpmNow / 4, bar = Math.floor(step / 16), s = step % 16;
     if (s === 0) onBar(bar, nextTime, sd * 16);
     if (!dry) {
@@ -866,7 +897,7 @@ h1{font-weight:300;font-size:1.5rem;letter-spacing:-.01em;margin:0}
   /* tune in: find the tide the clock says we are in, replay it silently from its beginning up to this moment, and go live */
   function tuneIn() {
     const wall = Date.now() / 1000, now = ac.currentTime;
-    K = Math.floor(wall / TIDE); t0 = now - (wall - K * TIDE);
+    K = Math.floor(wall / TIDE); t0 = now - (wall - K * TIDE); WELLS = ((mix32(K, 5151) >>> 0) & 1) === 0;
     barRng = stream(mix32(K, 1)); RNG = barRng;
     baseBpm = rnd(72, 80); cur = 0; step = 0; trackNo = 0; serial = 0; nextTime = t0; x = autoTide(0);
     decks = [new Deck(0), new Deck(1)]; held = null;
@@ -1026,6 +1057,8 @@ h1{font-weight:300;font-size:1.5rem;letter-spacing:-.01em;margin:0}
     master.gain.setTargetAtTime(0.9, ac.currentTime, 0.9);
     if (window.__tapInto) window.__tapInto(ac, master);
 
+    /* the flicker of the wells stays out of the water, close and clear, with a little of the room on it */
+    flick = ac.createGain(); flick.gain.value = 1; flick.connect(mix); { const fw = ac.createGain(); fw.gain.value = 0.35; flick.connect(fw); fw.connect(wash); }
     bed = ac.createGain(); bed.connect(lung);
     freezeIn.wet.connect(wash); if (waterRoom) waterRoom.connect(wash);
     ether = makeEther(); deep = makeDeep();
